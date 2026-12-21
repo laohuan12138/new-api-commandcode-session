@@ -1,0 +1,580 @@
+{
+  "cases": [
+    {
+      "name": "keeps an existing CommandCode-Session-Id",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          },
+          "headers": { "commandcode-session-id": "existing-id" }
+        }
+      ],
+      "expected": { "action": "continue" }
+    },
+    {
+      "name": "trims a whitespace-wrapped existing CommandCode-Session-Id",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          },
+          "headers": { "CommandCode-Session-Id": "\texisting-id\n" }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": { "CommandCode-Session-Id": "existing-id" }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uses the host session id",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "session": { "id": "host-session-1", "turn": 2 },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": { "CommandCode-Session-Id": "host-session-1" }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reuses a compatible session header from an earlier plugin",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          },
+          "headers": { "x-session-id": "client-session-9" }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": { "CommandCode-Session-Id": "client-session-9" }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uses an explicit conversation id from the body",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "conversation_id": "conv-123",
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "46806121-7317-4b2d-afbc-9d676c08d429"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uses prompt_cache_key when there is no explicit conversation id",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "prompt_cache_key": "cache-key-1",
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "e85c41d8-64ec-4373-ae6e-76308f524c19"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "hashes the first user message for Chat Completions",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [
+              { "role": "system", "content": "You are a test system prompt." },
+              { "role": "user", "content": "Hello from the first turn" },
+              { "role": "user", "content": "This second turn must not change the id." }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "fa840d6f-9366-4583-ad26-469896f04d82"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uses the same first user message across Anthropic Messages",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "anthropic",
+          "path": "/v1/messages",
+          "model": "claude-sonnet-4-6",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [
+              {
+                "role": "user",
+                "content": [
+                  { "type": "text", "text": "Hello from the first turn" }
+                ]
+              },
+              { "role": "assistant", "content": "Noted." },
+              { "role": "user", "content": "Follow-up." }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "fa840d6f-9366-4583-ad26-469896f04d82"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uses the same first user message across OpenAI Responses",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai_responses",
+          "path": "/v1/responses",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "input": [
+              { "role": "system", "content": "You are a test system prompt." },
+              {
+                "role": "user",
+                "content": [
+                  { "type": "input_text", "text": "Hello from the first turn" }
+                ]
+              },
+              { "role": "assistant", "content": "Noted." }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "fa840d6f-9366-4583-ad26-469896f04d82"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "falls back to the user and token context",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [{ "role": "system", "content": "Only a system message." }]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "0fbaedec-56c7-4531-a890-aa9b2597a213"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "includes body.user in the hash scope",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "user": "alice-user",
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "7f37fe97-7b9c-4b88-adc6-ed50a4cecaae"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "replaces an invalid existing header",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          },
+          "headers": { "CommandCode-Session-Id": "bad\nvalue" }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "fa840d6f-9366-4583-ad26-469896f04d82"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "model mapping does not change the id",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "upstreamModel": "deepseek/deepseek-v4.1-flash",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "fa840d6f-9366-4583-ad26-469896f04d82"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "non-array messages fall back to the request scope",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": { "messages": "not-an-array" }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "0fbaedec-56c7-4531-a890-aa9b2597a213"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty body falls back to the request scope",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {}
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "0fbaedec-56c7-4531-a890-aa9b2597a213"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Responses input string uses the first user message",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai_responses",
+          "path": "/v1/responses",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": { "input": "Hello from the first turn" }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "fa840d6f-9366-4583-ad26-469896f04d82"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid explicit session id is ignored",
+      "hook": "outbound",
+      "args": [
+        {
+          "stage": "outbound",
+          "format": "openai",
+          "path": "/v1/chat/completions",
+          "model": "gpt-4o-mini",
+          "attempt": 0,
+          "group": "default",
+          "user": { "id": 7, "username": "alice" },
+          "token": { "id": 42, "name": "test" },
+          "instance": { "id": "inst1", "name": "Command Code" },
+          "config": {}
+        },
+        {
+          "body": {
+            "session_id": "bad\nvalue",
+            "messages": [{ "role": "user", "content": "Hello from the first turn" }]
+          }
+        }
+      ],
+      "expected": {
+        "action": "continue",
+        "effects": [
+          {
+            "type": "header.patch",
+            "set": {
+              "CommandCode-Session-Id": "fa840d6f-9366-4583-ad26-469896f04d82"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
