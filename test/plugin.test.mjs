@@ -42,9 +42,9 @@ function setHeader(result) {
 
 test("metadata identifies a request-processing plugin", () => {
   assert.equal(meta.apiVersion, 1);
-  assert.equal(meta.key, "commandcode-session");
+  assert.equal(meta.key, "laohuan12138_commandcode");
   assert.ok(meta.key.length <= 30);
-  assert.match(meta.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(meta.version, "1.0.1");
   assert.equal(typeof outbound, "function");
 });
 

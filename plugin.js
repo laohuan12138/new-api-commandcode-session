@@ -29,9 +29,9 @@
 
 export const meta = {
   apiVersion: 1,
-  key: "commandcode-session",
+  key: "laohuan12138_commandcode",
   name: { en: "Command Code Session ID", zh: "Command Code 会话 ID" },
-  version: "1.0.0",
+  version: "1.0.1",
   author: { name: "laohuan12138", url: "https://github.com/laohuan12138" },
   description: {
     en: "Inject CommandCode-Session-Id for Command Code channels",
